@@ -2,14 +2,26 @@ import { once } from "node:events";
 
 import WebSocket from "ws";
 
-const cdpHttpUrl = process.argv[2] ?? "http://127.0.0.1:9222";
+const endpoint = process.argv[2] ?? process.env.ICDP_CDP_URL ?? "http://127.0.0.1:9222";
 const requestedTargetId = process.argv[3];
-const version = await fetch(new URL("/json/version", cdpHttpUrl));
-if (!version.ok) throw new Error(`CDP discovery failed with HTTP ${version.status}`);
+let url;
+try {
+  url = new URL(endpoint);
+} catch {
+  throw new Error("Expected an HTTP discovery origin or a browser WebSocket URL");
+}
 
-const { webSocketDebuggerUrl } = await version.json();
-if (typeof webSocketDebuggerUrl !== "string") {
-  throw new Error("CDP discovery did not return webSocketDebuggerUrl");
+let webSocketDebuggerUrl = endpoint;
+if (url.protocol === "http:" || url.protocol === "https:") {
+  const version = await fetch(new URL("/json/version", url));
+  if (!version.ok) throw new Error(`CDP discovery failed with HTTP ${version.status}`);
+  const discovered = await version.json();
+  if (typeof discovered.webSocketDebuggerUrl !== "string") {
+    throw new Error("CDP discovery did not return webSocketDebuggerUrl");
+  }
+  webSocketDebuggerUrl = discovered.webSocketDebuggerUrl;
+} else if (url.protocol !== "ws:" && url.protocol !== "wss:") {
+  throw new Error("Expected an HTTP discovery origin or a browser WebSocket URL");
 }
 
 const socket = new WebSocket(webSocketDebuggerUrl);
@@ -45,7 +57,7 @@ try {
   const { targetInfos } = await send("Target.getTargets");
   const target = requestedTargetId
     ? targetInfos.find(({ targetId }) => targetId === requestedTargetId)
-    : targetInfos[0];
+    : targetInfos.find(({ type }) => type === "page");
   if (!target) throw new Error("No matching Target is available");
 
   const { sessionId } = await send("Target.attachToTarget", {

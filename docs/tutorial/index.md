@@ -44,8 +44,8 @@ node playground/cdp-client.mjs
 ```
 
 The script reads `/json/version`, opens its `webSocketDebuggerUrl`, discovers
-Targets, attaches to the first one with `flatten: true`, and sends three
-Session-scoped commands:
+Targets, attaches to the first page Target with `flatten: true`, and sends
+three Session-scoped commands:
 
 ```text
 Runtime.evaluate
@@ -59,6 +59,12 @@ Target, pass its id after the discovery URL:
 
 ```sh
 node playground/cdp-client.mjs http://127.0.0.1:9222 todo
+```
+
+A complete browser WebSocket URL works directly, with no discovery request:
+
+```sh
+node playground/cdp-client.mjs ws://127.0.0.1:9222/devtools/browser todo
 ```
 
 Open [the sample Client source](https://github.com/olimsaidov/icdp/blob/master/playground/cdp-client.mjs)
@@ -141,6 +147,22 @@ for example `Page.captureScreenshot`, returns CDP error `-32601`. Page
 JavaScript cannot provide browser-native screenshots, PDF generation, trusted
 input, or browser-stack network interception, so icdp reports those limits
 instead of pretending they succeeded.
+
+### Compare the reads with Chromium
+
+To compare the same three reads against Chromium, run the sample with the
+complete browser-level WebSocket URL of a disposable Chrome session. An
+[example hosted Chrome setup](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation)
+shows where to obtain that URL. Set it in `ICDP_CDP_URL` through your secret
+store and leave the path and query string intact:
+
+```sh
+node playground/cdp-client.mjs
+```
+
+Use a session that has one test tab so the sample picks the intended document.
+The title, DOM root and accessibility count describe that tab. Keep endpoint
+URLs containing credentials out of source files and logs.
 
 ## Where next
 
